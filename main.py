@@ -1,3 +1,4 @@
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, field_validator
 from service import (
@@ -114,3 +115,23 @@ def remove_product(product_id: int):
     if not deleted:
         raise HTTPException(status_code=404, detail="Product not found")
     return {"message": "Product deleted", "product": deleted}
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from core.exceptions import AppError
+from routers import cart, orders
+
+app = FastAPI(title="Mini Shop API")
+
+
+@app.exception_handler(AppError)
+async def app_error_handler(request: Request, exc: AppError):
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.message})
+
+
+@app.get("/")
+def root():
+    return {"message": "Mini Shop API is running"}
+
+
+app.include_router(cart.router)
+app.include_router(orders.router)
