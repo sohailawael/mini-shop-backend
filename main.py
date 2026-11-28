@@ -65,13 +65,6 @@ class ProductUpdate(BaseModel):
             raise ValueError("Stock cannot be negative")
         return value
 
-@app.post("/register")
-def register(data: RegisterRequest):
-    user = register_user(data.name, data.email, data.password)
-    if not user:
-        raise HTTPException(status_code=400, detail="Email already registered")
-    return {"message": "User registered successfully", "user": user}
-
 
 @app.post("/login")
 def login(data: LoginRequest):
