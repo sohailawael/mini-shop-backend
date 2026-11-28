@@ -1,4 +1,5 @@
 
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, field_validator
 from service import (
@@ -12,14 +13,14 @@ from service import (
     delete_product,
 )
 
-app = FastAPI(title="Mini Shop Makeup API - Auth & Products")
+from fastapi import FastAPI
+from routers import auth, products, reviews
 
+app = FastAPI(title="Mini Shop Makeup API - Auth, Products & Reviews")
 
-class RegisterRequest(BaseModel):
-    name: str
-    email: str
-    password: str
-
+app.include_router(auth.router)
+app.include_router(products.router)
+app.include_router(reviews.router)
 
 class LoginRequest(BaseModel):
     email: str
@@ -120,7 +121,6 @@ from fastapi.responses import JSONResponse
 from core.exceptions import AppError
 from routers import cart, orders
 
-app = FastAPI(title="Mini Shop API")
 
 
 @app.exception_handler(AppError)
@@ -128,10 +128,10 @@ async def app_error_handler(request: Request, exc: AppError):
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.message})
 
 
-@app.get("/")
-def root():
-    return {"message": "Mini Shop API is running"}
-
 
 app.include_router(cart.router)
 app.include_router(orders.router)
+
+@app.get("/")
+def root():
+    return {"message": "Mini Shop Makeup API is running"}
