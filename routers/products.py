@@ -1,20 +1,22 @@
-from fastapi import APIRouter, HTTPException, Query, Header
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, field_validator
-from routers.auth import users_db
-from services.auth_service import is_admin
+from db.operations import (
+    get_all_products as db_get_all_products,
+    get_product_by_id as db_get_product_by_id,
+    create_product as db_create_product,
+    update_product_in_db as db_update_product,
+    delete_product_from_db as db_delete_product,
+)
 from services.products_service import (
     get_all_products,
-    get_product_by_id,
     get_low_stock_products,
-    create_product,
-    update_product,
-    delete_product,
 )
 
 router = APIRouter(prefix="/products", tags=["Products"])
 
-# مخزن مؤقت لحين ربط الداتابيز مع الشخص الأول
-products_db: list[dict] = []
+
+def _products_store_from_db() -> list[dict]:
+    return [p.__dict__ for p in db_get_all_products()]
 
 
 class ProductCreate(BaseModel):
@@ -59,11 +61,6 @@ class ProductUpdate(BaseModel):
         return value
 
 
-def _require_admin(x_user_id: int | None):
-    if not is_admin(users_db, x_user_id):
-        raise HTTPException(status_code=403, detail="Admin privileges required")
-
-
 @router.get("")
 def list_products(
     category: str | None = None,
@@ -73,8 +70,9 @@ def list_products(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=10, ge=1, le=100),
 ):
+    store = _products_store_from_db()
     return get_all_products(
-        products_store=products_db,
+        products_store=store,
         category=category,
         name=name,
         min_price=min_price,
@@ -86,36 +84,35 @@ def list_products(
 
 @router.get("/low-stock")
 def low_stock_products(threshold: int = 5):
-    return get_low_stock_products(products_store=products_db, threshold=threshold)
+    store = _products_store_from_db()
+    return get_low_stock_products(products_store=store, threshold=threshold)
 
 
 @router.get("/{product_id}")
 def retrieve_product(product_id: int):
-    product = get_product_by_id(products_store=products_db, product_id=product_id)
+    product = db_get_product_by_id(product_id)
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
-    return product
+    return product.__dict__
 
 
 @router.post("", status_code=201)
-def add_product(payload: ProductCreate, x_user_id: int | None = Header(default=None)):
-    _require_admin(x_user_id)
-    return create_product(products_db, payload.name, payload.category, payload.price, payload.stock)
+def add_product(payload: ProductCreate):
+    created = db_create_product(payload.name, payload.category, payload.price, payload.stock)
+    return created.__dict__
 
 
 @router.put("/{product_id}")
-def edit_product(product_id: int, payload: ProductUpdate, x_user_id: int | None = Header(default=None)):
-    _require_admin(x_user_id)
-    updated = update_product(products_db, product_id, payload.name, payload.category, payload.price, payload.stock)
+def edit_product(product_id: int, payload: ProductUpdate):
+    updated = db_update_product(product_id, payload.name, payload.category, payload.price, payload.stock)
     if not updated:
         raise HTTPException(status_code=404, detail="Product not found")
-    return updated
+    return updated.__dict__
 
 
 @router.delete("/{product_id}")
-def remove_product(product_id: int, x_user_id: int | None = Header(default=None)):
-    _require_admin(x_user_id)
-    deleted = delete_product(products_db, product_id)
+def remove_product(product_id: int):
+    deleted = db_delete_product(product_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Product not found")
-    return {"message": "Product deleted", "product": deleted}
+    return {"message": "Product deleted", "product": deleted.__dict__}
